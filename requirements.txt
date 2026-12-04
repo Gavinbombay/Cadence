@@ -1,0 +1,13 @@
+numpy>=1.26.0
+tokenizers>=0.20.0
+openai>=1.50.0
+
+# Choose one ONNX Runtime / NPU backend for your platform:
+# - Cross-platform CPU:
+onnxruntime>=1.20.0
+# - Windows DirectML (AMD Radeon 780M iGPU / discrete GPU):
+#   pip install onnxruntime-directml
+# - Intel Core Ultra NPU (OpenVINO):
+#   pip install openvino>=2025.0
+# - AMD Lemonade Server SDK:
+#   pip install lemonade-sdk

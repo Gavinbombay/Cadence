@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+.ov_cache/
+.vaip_cache*/
+*.onnx
+*.bin
+*.safetensors
+*.tar.gz
+.DS_Store

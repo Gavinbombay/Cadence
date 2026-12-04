@@ -1,0 +1,230 @@
+{
+  "timestamp_utc": "2026-12-03T20:32:58Z",
+  "host": "ASUS TUF A15 (AMD Ryzen 9 8945H w/ Radeon 780M Graphics)",
+  "lemonade_version": "lemonade version 2026.49.0",
+  "lemonade_endpoint": "http://127.0.0.1:13305/api/v1/chat/completions",
+  "lemonade_model": "Qwen3-4B-Instruct-2507-GGUF",
+  "lemonade_pull_s": 34.33,
+  "lemonade_load_s": 31.11,
+  "lemonade_health": {
+    "all_models_loaded": [],
+    "max_models": {
+      "classification": 1,
+      "embedding": 1,
+      "image": 1,
+      "llm": 1,
+      "reranking": 1,
+      "transcription": 1,
+      "tts": 1
+    },
+    "model_loaded": null,
+    "model_sync": {
+      "completed_sync_id": 0,
+      "status": "idle",
+      "sync_id": 0
+    },
+    "models_generation": 2,
+    "pinned_helper_models": {
+      "classification": 0,
+      "embedding": 0,
+      "image": 0,
+      "llm": 0,
+      "reranking": 0,
+      "transcription": 0,
+      "tts": 0
+    },
+    "pinned_models": {
+      "classification": 0,
+      "embedding": 0,
+      "image": 0,
+      "llm": 0,
+      "reranking": 0,
+      "transcription": 0,
+      "tts": 0
+    },
+    "status": "ok",
+    "telemetry": {
+      "enabled": false
+    },
+    "update_check_done": true,
+    "version": "2026.49.0",
+    "websocket_port": 9000
+  },
+  "lemonade_system_info": {
+    "OS Version": "Windows 11 Home 6.3 (Build 26300)",
+    "Processor": "AMD Ryzen 9 8945H w/ Radeon 780M Graphics (8 cores, 16 logical processors)",
+    "Physical Memory": "16.00 GB",
+    "devices": {
+      "amd_gpu": [
+        {
+          "available": true,
+          "family": "",
+          "hip_index": 0,
+          "integrated": true,
+          "name": "AMD Radeon 780M Graphics",
+          "pci_bus_id": "0000:65:00.0",
+          "virtual_mem_gb": 7.645847320556641,
+          "vram_gb": 0.40766143798828125
+        }
+      ],
+      "amd_npu": {
+        "available": false,
+        "error": "No XDNA NPU hardware detected",
+        "family": "",
+        "name": "AMD Ryzen 9 8945H w/ Radeon 780M Graphics",
+        "utilization": 0.0
+      },
+      "cpu": {
+        "available": true,
+        "cores": 8,
+        "family": "x86_64",
+        "name": "AMD Ryzen 9 8945H w/ Radeon 780M Graphics",
+        "threads": 16
+      },
+      "nvidia_gpu": [
+        {
+          "available": true,
+          "compute_capability": "8.9",
+          "driver_version": "596.21",
+          "family": "sm_89",
+          "index": 0,
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "uuid": "GPU-af537a2b-efb9-08e9-6676-da3b62d7e74f",
+          "vram_gb": 7.99609375
+        }
+      ]
+    }
+  },
+  "cadence_model": "cadence-v1.0-minilm-l12 (cadence-v8-minilm-bge, 33.36M ONNX FP32, spearman=1.0)",
+  "cadence_endpoint": "http://127.0.0.1:18648/v1/rerank",
+  "cadence_backend": "onnxruntime-directml (AMD Radeon 780M iGPU, device_id=1, 0 MiB discrete VRAM)",
+  "corpus_turns": 20,
+  "summary": {
+    "queries": 4,
+    "avg_rerank_ms": 1237.27,
+    "avg_llm_ms": 468.45,
+    "avg_tokens_per_sec": 62.46
+  },
+  "transcript": [
+    {
+      "id": "q1_knowledge_update",
+      "category": "knowledge-update",
+      "question": "What backup drive did the user end up installing in the NUC?",
+      "expected_fact": "4 TB NVMe drive (returned the 2 TB SATA SSD)",
+      "rerank_server_ms": 1227.37,
+      "rerank_e2e_ms": 1245.11,
+      "top3_reranked": [
+        {
+          "rank": 1,
+          "score": 4.266093,
+          "text": "[Session 5 | 2026-10-05] User: Update on the backup drive: I returned the 2 TB SATA SSD and installed a 4 TB NVMe drive in the NUC instead."
+        },
+        {
+          "rank": 2,
+          "score": -4.460915,
+          "text": "[Session 2 | 2026-09-12] User: I originally bought a 2 TB SATA SSD for backups, though I have not installed it yet."
+        },
+        {
+          "rank": 3,
+          "score": -6.183683,
+          "text": "[Session 2 | 2026-09-12] User: For my home lab cluster, my primary Linux controller is the Intel Core Ultra NUC at the desk, and the Windows laptop is an ASUS TUF A15 with a Ryzen 9 8945H."
+        }
+      ],
+      "llm_ms": 357.07,
+      "prompt_tokens": 384,
+      "completion_tokens": 18,
+      "tokens_per_sec": 50.41,
+      "answer": "The user ended up installing a 4 TB NVMe drive in the NUC."
+    },
+    {
+      "id": "q2_preference_update",
+      "category": "preference-update",
+      "question": "Where does the user currently go for espresso, and what answer style do they prefer?",
+      "expected_fact": "Anchored Coffee in Dartmouth; concise bullet-point answers with exact dates and numbers",
+      "rerank_server_ms": 1238.34,
+      "rerank_e2e_ms": 1253.95,
+      "top3_reranked": [
+        {
+          "rank": 1,
+          "score": -2.913477,
+          "text": "[Session 3 | 2026-09-19] User: My favorite coffee spot in town used to be Java Blend, but last week I switched to Anchored Coffee in Dartmouth for their espresso."
+        },
+        {
+          "rank": 2,
+          "score": -6.739333,
+          "text": "[Session 8 | 2026-11-01] User: Also, I prefer concise bullet-point answers with exact dates and numbers rather than long essays."
+        },
+        {
+          "rank": 3,
+          "score": -9.063585,
+          "text": "[Session 3 | 2026-09-19] Assistant: Anchored Coffee is famous for their light roasts."
+        }
+      ],
+      "llm_ms": 389.87,
+      "prompt_tokens": 278,
+      "completion_tokens": 26,
+      "tokens_per_sec": 66.69,
+      "answer": "Currently goes for espresso at Anchored Coffee in Dartmouth.  \nPrefers concise bullet-point answers with exact dates and numbers."
+    },
+    {
+      "id": "q3_multihop_technical",
+      "category": "multi-hop-technical",
+      "question": "What license is Cadence v1.0 using, how large is it, and what 2-bench average did it achieve vs the 568M stock reranker?",
+      "expected_fact": "Apache-2.0, 33M parameters, 60.88% vs 55.95% (+4.93 pp)",
+      "rerank_server_ms": 1238.71,
+      "rerank_e2e_ms": 1258.8,
+      "top3_reranked": [
+        {
+          "rank": 1,
+          "score": 2.777841,
+          "text": "[Session 7 | 2026-10-22] User: On Thaladex v0.3.3, Cadence v8 (33M MiniLM-L12) hit 60.88% 2-bench average on Intel NPU, beating the 568M stock reranker at 55.95% on the same harness."
+        },
+        {
+          "rank": 2,
+          "score": 1.571673,
+          "text": "[Session 4 | 2026-09-28] User: Our benchmark target for Cadence v1.0 is beating the 568M stock bge-reranker-v2-m3 baseline while using zero discrete GPU VRAM."
+        },
+        {
+          "rank": 3,
+          "score": -0.930961,
+          "text": "[Session 4 | 2026-09-28] User: We settled on Apache-2.0 for the Cadence v1.0 reranker release so developers can embed the 33M model in local RAG apps without licensing friction."
+        }
+      ],
+      "llm_ms": 820.76,
+      "prompt_tokens": 402,
+      "completion_tokens": 58,
+      "tokens_per_sec": 70.67,
+      "answer": "Cadence v1.0 uses the Apache-2.0 license, is 33M in size, and achieved a 2-bench average of 60.88% vs the 568M stock reranker's 55.95%."
+    },
+    {
+      "id": "q4_temporal_schedule",
+      "category": "temporal-update",
+      "question": "When is the user's rescheduled dentist appointment and who is the dentist?",
+      "expected_fact": "Thursday at 2:30 PM with Dr. Patel",
+      "rerank_server_ms": 1244.67,
+      "rerank_e2e_ms": 1245.95,
+      "top3_reranked": [
+        {
+          "rank": 1,
+          "score": -0.993003,
+          "text": "[Session 8 | 2026-11-01] User: Reminder for November: my dentist appointment with Dr. Patel is moved from Tuesday morning to Thursday at 2:30 PM."
+        },
+        {
+          "rank": 2,
+          "score": -8.685016,
+          "text": "[Session 8 | 2026-11-01] User: Also, I prefer concise bullet-point answers with exact dates and numbers rather than long essays."
+        },
+        {
+          "rank": 3,
+          "score": -9.390215,
+          "text": "[Session 9 | 2026-11-09] User: The weather this week has been rainy, so I did two indoor treadmill sessions instead of running outside."
+        }
+      ],
+      "llm_ms": 306.12,
+      "prompt_tokens": 290,
+      "completion_tokens": 19,
+      "tokens_per_sec": 62.07,
+      "answer": "Thursday, November 12, 2026, with Dr. Patel."
+    }
+  ]
+}

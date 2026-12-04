@@ -1,0 +1,10 @@
+Cadence v1.0 for AMD Lemonade
+Copyright 2026 Gavinbombay
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-Party Attributions:
+- Base student architecture: cross-encoder/ms-marco-MiniLM-L-12-v2 (Apache-2.0)
+- Distillation teacher: BAAI/bge-reranker-v2-m3 (MIT)
+- Local LLM runtime integration: AMD Lemonade Server (lemonade-sdk)
+- Inference runtimes: ONNX Runtime (MIT), OpenVINO (Apache-2.0), AMD Ryzen AI / VitisAI EP
