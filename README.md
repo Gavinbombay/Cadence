@@ -10,9 +10,38 @@
 
 ![Warm amber and teal optical signal pulses across a dark architectural silicon grid](docs/assets/cadence-hero.jpg)
 
-**Cadence is a 33M-parameter cross-encoder reranker and loopback HTTP server designed to offload Stage-2 memory retrieval onto NPUs and integrated accelerators with zero discrete GPU VRAM.** It exposes a standard `/v1/rerank` endpoint that pairs with local OpenAI-compatible LLM runtimes such as AMD Lemonade Server and local memory engines such as Thaladex.
+**Cadence is a 33M-parameter cross-encoder reranker (`63 MB` FP16) and loopback `/v1/rerank` HTTP server that offloads Stage-2 memory retrieval onto NPUs and integrated accelerators with `0 MiB` discrete GPU VRAM, `+6.5 W` NPU load delta (`6.1x` lower than 568M iGPU), and `+4.93 pp` higher 2-benchmark retrieval accuracy (`60.88%` vs `55.95%`).**
 
-[For AI agents](#for-ai-agents) · [Architecture](#architecture) · [Benchmarks](#benchmarks) · [Quickstart](#quickstart) · [Weights](https://huggingface.co/Gavinbombay/cadence-reranker-v1) · [Security notes](docs/SECURITY.md) · [Security audit](AUDIT.md)
+Built as the Stage-2 reranker companion to [Thaladex](https://github.com/Gavinbombay/Thaladex) and local OpenAI-compatible runtimes such as AMD Lemonade Server, with pre-exported PyTorch FP16, ONNX FP32, and static OpenVINO FP16 weights published on [Hugging Face (`Gavinbombay/cadence-reranker-v1`)](https://huggingface.co/Gavinbombay/cadence-reranker-v1).
+
+[3-Command Quickstart](#3-command-quickstart) · [For AI agents](#for-ai-agents) · [Architecture](#architecture) · [Benchmarks](#benchmarks) · [HF Weights](https://huggingface.co/Gavinbombay/cadence-reranker-v1) · [Thaladex](https://github.com/Gavinbombay/Thaladex) · [How it works](HOW-IT-WORKS.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
+
+## 3-Command Quickstart
+
+Run Cadence locally with `uv` / `uvx` (or `pipx run`) and zero discrete GPU VRAM:
+
+```sh
+# 1. Fetch pre-exported weights from Hugging Face (uvx or pipx run)
+uvx --from huggingface_hub hf download Gavinbombay/cadence-reranker-v1 --local-dir ./models/cadence-v1.0
+
+# 2. Start the loopback /v1/rerank server (backends: openvino-npu | onnx-dml | onnx-cpu)
+uv run --with-requirements requirements.txt cadence_rerank_server.py   --model-dir ./models/cadence-v1.0 --backend onnx-cpu --port 18648
+
+# 3. Call /v1/rerank over loopback
+curl -s http://127.0.0.1:18648/v1/rerank   -H "Content-Type: application/json"   -d '{"query":"preferred coffee roast","documents":["User switched to light roast Ethiopian beans.","Weather is mild today."],"top_n":1}'
+```
+
+Thin Python client (stdlib only):
+
+```python
+import json, urllib.request
+req = urllib.request.Request(
+    "http://127.0.0.1:18648/v1/rerank",
+    data=json.dumps({"query": "preferred coffee roast", "documents": ["User switched to light roast Ethiopian beans.", "Weather is mild today."], "top_n": 1}).encode(),
+    headers={"Content-Type": "application/json"},
+)
+print(json.loads(urllib.request.urlopen(req, timeout=10).read())["results"])
+```
 
 ## Features
 

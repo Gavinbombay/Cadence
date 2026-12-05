@@ -1,0 +1,40 @@
+name: Benchmark Receipt
+description: Submit a reproducible hardware latency, power, or accuracy receipt for Cadence
+title: "bench: "
+labels: ["benchmark"]
+body:
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware & Accelerator
+      description: CPU/SoC, NPU/iGPU/dGPU model, and system RAM.
+      placeholder: "Intel Core Ultra 7 255H (NPU FP16) / AMD Ryzen AI 9 HX 370 (XDNA2)"
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Runtime & Precision
+      description: Backend flag, OpenVINO / ONNX Runtime / Ryzen AI version, and precision.
+      placeholder: "openvino-npu, OpenVINO 2025.x, static FP16 [20, 384]"
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Exact Command
+      description: Exact command used to run the benchmark.
+    validations:
+      required: true
+  - type: textarea
+    id: metrics
+    attributes:
+      label: Measured Metrics
+      description: p50/p95 latency (ms), Spearman rho vs FP32, discrete VRAM delta (MiB), and optional package power delta (W).
+    validations:
+      required: true
+  - type: textarea
+    id: artifact
+    attributes:
+      label: Reproducible JSON Receipt (Optional)
+      description: Paste sanitized JSON output or link to a public receipt.
