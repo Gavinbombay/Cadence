@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Syntax, Offline Smoke & Hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install lightweight offline test dependency
+        run: python3 -m pip install --no-cache-dir numpy
+
+      - name: Compile Python sources
+        run: python3 -B -m py_compile cadence_rerank_server.py examples/lemonade_memory_demo.py
+
+      - name: Verify CLI help and JSON artifact
+        run: |
+          python3 -B cadence_rerank_server.py --help > /dev/null
+          python3 -B -c "import json; json.load(open('artifacts/a15_lemonade_live_demo.json', encoding='utf-8'))"
+
+      - name: Run offline server and tokenizer unit checks
+        run: |
+          python3 -B - <<'PY'
+          import json
+          import threading
+          import urllib.error
+          import urllib.request
+          from http.server import ThreadingHTTPServer
+          from types import SimpleNamespace
+          import cadence_rerank_server as srv
+
+          assert srv.MAX_REQUEST_BYTES == 2 * 1024 * 1024
+
+          class DummyTok:
+              def encode_batch(self, pairs):
+                  return [
+                      SimpleNamespace(ids=[1, 2, 0, 0], attention_mask=[1, 1, 0, 0], type_ids=[0, 1, 0, 0])
+                      for _ in pairs
+                  ]
+
+          encoded = srv.encode_pairs(("fast", DummyTok()), "q", ["a", "b"], max_length=4, static_batch=5)
+          assert encoded["input_ids"].shape == (5, 4)
+          assert encoded["attention_mask"].shape == (5, 4)
+          assert encoded["token_type_ids"].shape == (5, 4)
+
+          class StubEngine:
+              backend = "onnx-cpu"
+              max_length = 384
+              static_batch = 20
+              load_ms = 1.25
+
+              def rerank(self, query, docs):
+                  return [float(len(d)) for d in docs], 0.5
+
+          httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.make_handler(StubEngine(), "cadence-test"))
+          port = httpd.server_address[1]
+          thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+          thread.start()
+          try:
+              with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as resp:
+                  health = json.loads(resp.read().decode("utf-8"))
+              assert health["status"] == "ok" and health["backend"] == "onnx-cpu"
+
+              with urllib.request.urlopen(f"http://127.0.0.1:{port}/v1/models", timeout=5) as resp:
+                  models = json.loads(resp.read().decode("utf-8"))
+              assert models["data"][0]["id"] == "cadence-test"
+
+              req = urllib.request.Request(
+                  f"http://127.0.0.1:{port}/v1/rerank",
+                  data=json.dumps({"query": "test", "documents": ["short", "longer doc"], "top_n": 1}).encode("utf-8"),
+                  headers={"Content-Type": "application/json"},
+                  method="POST",
+              )
+              with urllib.request.urlopen(req, timeout=5) as resp:
+                  body = json.loads(resp.read().decode("utf-8"))
+              assert len(body["results"]) == 1
+              assert body["results"][0]["index"] == 1
+
+              bad_req = urllib.request.Request(
+                  f"http://127.0.0.1:{port}/v1/rerank",
+                  data=b"{}",
+                  headers={"Content-Type": "application/json"},
+                  method="POST",
+              )
+              try:
+                  urllib.request.urlopen(bad_req, timeout=5)
+                  raise AssertionError("Expected HTTP 400 for missing query")
+              except urllib.error.HTTPError as exc:
+                  assert exc.code == 400
+          finally:
+              httpd.shutdown()
+              httpd.server_close()
+          print("Offline Cadence smoke tests passed.")
+          PY
