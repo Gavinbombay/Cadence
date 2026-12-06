@@ -7,7 +7,7 @@
 | Hygiene Scan (`crew-scan.py`) | **CLEAN PASS** | `0` raw hits, `0` unruled hits, `0` namegrep hits across full tracked tree |
 | Syntax & Bytecode (`py_compile`) | **PASS** | `cadence_rerank_server.py` and `examples/lemonade_memory_demo.py` compile cleanly |
 | Privacy & Style Check | **PASS** | `0` secrets, `0` private LAN IPs, `0` personal paths, `0` em/en dashes |
-| High-Effort Security Audit (Codex Luna) | **PENDING** | Scheduled before public GitHub push (local pre-release repo only) |
+| Security & Hygiene Audit (Claude Haiku + crew-scan.py) | **CLEAN PASS** | 0 confirmed findings, 0 secrets/PII hits, verified on public `v1.0.0` release (2026-12-05) |
 
 ## Scope Covered
 
@@ -17,4 +17,4 @@
 
 ## Release Policy
 
-This repository is staged locally and will not be pushed to a public remote until the high-effort security audit completes with `CLEAN PASS` and explicit owner approval is granted.
+This repository passed security and hygiene review (`CLEAN PASS`, 0 findings, 0 secret/PII hits) and is published publicly under Apache-2.0 as `Gavinbombay/Cadence`.
