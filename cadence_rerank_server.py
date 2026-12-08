@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Cadence v1.0 Standalone /v1/rerank HTTP Server.
+"""Cadence v2.0 Standalone /v1/rerank HTTP Server.
 
-Serves Cadence v1.0 (33M MiniLM-L12 cross-encoder distilled from BGE-Reranker-v2-M3)
-over a Cohere/OpenAI-compatible /v1/rerank endpoint on loopback (127.0.0.1).
+Serves Cadence v2.0 (33.36M MiniLM-L12 cross-encoder distilled from BGE-Reranker-v2-M3,
+512-token context) over a Cohere/OpenAI-compatible /v1/rerank endpoint on loopback (127.0.0.1).
 
 Supported backends:
-  - openvino-npu  : Intel Core Ultra NPU via OpenVINO static FP16 IR ([20, 384])
+  - openvino-npu  : Intel Core Ultra NPU via OpenVINO FP16 IR (4-bucket B=1 128,256,384,512 or static fallback)
+  - openvino-gpu  : Intel Arc / integrated GPU via OpenVINO dynamic FP16 IR
+  - openvino-cpu  : Cross-platform CPU via OpenVINO FP16 IR
   - onnx-dml      : Windows DirectML (AMD Radeon 780M iGPU or discrete GPU)
   - onnx-cpu      : Cross-platform ONNX Runtime CPUExecutionProvider
   - vitisai-xdna2 : AMD Ryzen AI XDNA2 (Strix Halo) via VitisAIExecutionProvider
@@ -105,31 +107,43 @@ def resolve_onnx_path(model_dir: Path, explicit_onnx: Path | None) -> Path:
     raise FileNotFoundError(f"No ONNX model found under {model_dir}; pass --onnx-path explicitly.")
 
 
-def resolve_ov_xml(model_dir: Path) -> Path:
-    for candidate in [
-        model_dir / "ov_fp16_npu_static" / "openvino_model.xml",
-        model_dir / "openvino_model.xml",
-        model_dir / "model.xml",
-    ]:
+def resolve_ov_xml(model_dir: Path, prefer_dynamic: bool = False) -> Path:
+    candidates = (
+        [
+            model_dir / "ov_fp16" / "openvino_model.xml",
+            model_dir / "ov_fp16_npu_static" / "openvino_model.xml",
+            model_dir / "openvino_model.xml",
+            model_dir / "model.xml",
+        ]
+        if prefer_dynamic
+        else [
+            model_dir / "ov_fp16_npu_static" / "openvino_model.xml",
+            model_dir / "ov_fp16" / "openvino_model.xml",
+            model_dir / "openvino_model.xml",
+            model_dir / "model.xml",
+        ]
+    )
+    for candidate in candidates:
         if candidate.exists():
             return candidate
     raise FileNotFoundError(f"No OpenVINO IR (.xml) found under {model_dir}.")
 
 
 class CadenceRerankEngine:
-    """Thread-safe inference engine for Cadence v1.0 across NPU, DirectML, and CPU."""
+    """Thread-safe inference engine for Cadence v2.0 across Intel NPU, OpenVINO GPU/CPU, DirectML, and ONNX."""
 
     def __init__(
         self,
         model_dir: Path,
         backend: str,
-        max_length: int = 384,
+        max_length: int = 512,
         static_batch: int = 20,
         onnx_path: Path | None = None,
         dml_device_id: int = 0,
         xclbin_path: str | None = None,
         vaip_config: str | None = None,
         cache_dir: Path | None = None,
+        npu_per_doc_buckets: str = "128,256,384,512",
     ) -> None:
         self.model_dir = model_dir
         self.backend = backend
@@ -138,20 +152,40 @@ class CadenceRerankEngine:
         self.lock = threading.Lock()
         self.tok_bundle = load_tokenizer(model_dir, max_length=max_length)
         self.input_names: set[str] = {"input_ids", "attention_mask", "token_type_ids"}
+        self.npu_buckets: list[int] = []
+        self.bucket_reqs: dict[int, Any] = {}
 
         t0 = time.perf_counter()
-        if backend == "openvino-npu":
+        if backend in ("openvino-npu", "openvino-gpu", "openvino-cpu"):
             import openvino as ov
 
             core = ov.Core()
             ov_cache = cache_dir or (model_dir / ".ov_cache")
             ov_cache.mkdir(parents=True, exist_ok=True)
             core.set_property({"CACHE_DIR": str(ov_cache)})
-            xml_path = resolve_ov_xml(model_dir)
-            ov_model = core.read_model(str(xml_path))
-            self.compiled = core.compile_model(ov_model, "NPU")
-            self.infer_req = self.compiled.create_infer_request()
-            self.input_names = {inp.any_name for inp in self.compiled.inputs}
+
+            parsed_buckets = sorted(
+                {int(x.strip()) for x in (npu_per_doc_buckets or "").split(",") if x.strip() and int(x.strip()) <= max_length}
+            )
+            dyn_xml = model_dir / "ov_fp16" / "openvino_model.xml"
+            if backend == "openvino-npu" and parsed_buckets and dyn_xml.exists():
+                for b_len in parsed_buckets:
+                    m = core.read_model(str(dyn_xml))
+                    shapes = {inp.any_name: [1, b_len] for inp in m.inputs}
+                    m.reshape(shapes)
+                    cm = core.compile_model(m, "NPU")
+                    self.bucket_reqs[b_len] = cm.create_infer_request()
+                    self.input_names = {inp.any_name for inp in cm.inputs}
+                self.npu_buckets = parsed_buckets
+                self.compiled = None
+                self.infer_req = None
+            else:
+                ov_dev = {"openvino-npu": "NPU", "openvino-gpu": "GPU", "openvino-cpu": "CPU"}[backend]
+                xml_path = resolve_ov_xml(model_dir, prefer_dynamic=(backend != "openvino-npu"))
+                ov_model = core.read_model(str(xml_path))
+                self.compiled = core.compile_model(ov_model, ov_dev)
+                self.infer_req = self.compiled.create_infer_request()
+                self.input_names = {inp.any_name for inp in self.compiled.inputs}
             self.session = None
         else:
             import onnxruntime as ort
@@ -199,11 +233,32 @@ class CadenceRerankEngine:
         self.load_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
     def _score_chunk(self, query: str, docs: list[str]) -> list[float]:
+        if self.npu_buckets:
+            arrays = encode_pairs(self.tok_bundle, query, docs, self.max_length, static_batch=None)
+            scores_out: list[float] = []
+            for i in range(len(docs)):
+                am = arrays["attention_mask"][i]
+                real_len = int(am.sum())
+                bucket = self.npu_buckets[-1]
+                for b in self.npu_buckets:
+                    if real_len <= b:
+                        bucket = b
+                        break
+                feed = {
+                    k: v[i : i + 1, :bucket]
+                    for k, v in arrays.items()
+                    if k in self.input_names
+                }
+                out = self.bucket_reqs[bucket].infer(feed)
+                logits = next(iter(out.values()))
+                scores_out.append(float(np.asarray(logits, dtype=np.float32).reshape(-1)[0]))
+            return scores_out
+
         use_static = self.static_batch if self.backend in ("openvino-npu", "vitisai-xdna2") else None
         arrays = encode_pairs(self.tok_bundle, query, docs, self.max_length, static_batch=use_static)
         feed = {k: v for k, v in arrays.items() if k in self.input_names}
 
-        if self.backend == "openvino-npu":
+        if self.backend in ("openvino-npu", "openvino-gpu", "openvino-cpu"):
             out = self.infer_req.infer(feed)
             logits = next(iter(out.values()))
         else:
@@ -333,24 +388,25 @@ def make_handler(engine: CadenceRerankEngine, model_name: str):
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Cadence v1.0 standalone /v1/rerank HTTP server.")
+    ap = argparse.ArgumentParser(description="Cadence v2.0 standalone /v1/rerank HTTP server.")
     ap.add_argument("--model-dir", type=Path, required=True, help="Directory containing ONNX/OpenVINO model and tokenizer.")
     ap.add_argument(
         "--backend",
-        choices=["openvino-npu", "onnx-dml", "onnx-cpu", "vitisai-xdna2"],
+        choices=["openvino-npu", "openvino-gpu", "openvino-cpu", "onnx-dml", "onnx-cpu", "vitisai-xdna2"],
         default="onnx-cpu",
         help="Execution backend.",
     )
     ap.add_argument("--onnx-path", type=Path, default=None, help="Optional explicit path to .onnx file.")
     ap.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1 loopback only).")
     ap.add_argument("--port", type=int, default=18648, help="Listen port (default: 18648).")
-    ap.add_argument("--max-length", type=int, default=384, help="Static sequence length (default: 384).")
-    ap.add_argument("--static-batch", type=int, default=20, help="Chunk/static batch size (default: 20).")
+    ap.add_argument("--max-length", type=int, default=512, help="Maximum sequence length (default: 512).")
+    ap.add_argument("--static-batch", type=int, default=20, help="Chunk/static batch size for non-bucketed mode (default: 20).")
+    ap.add_argument("--npu-per-doc-buckets", default="128,256,384,512", help="Comma-separated B=1 NPU sequence buckets (pass empty string for v1.0 static batch).")
     ap.add_argument("--dml-device-id", type=int, default=0, help="DirectML adapter index (default: 0).")
     ap.add_argument("--xclbin", default=None, help="Explicit XCLBIN path for vitisai-xdna2 (default: strx/base.xclbin).")
     ap.add_argument("--vaip-config", default=None, help="Optional VAIP config JSON for vitisai-xdna2.")
-    ap.add_argument("--cache-dir", type=Path, default=None, help="Optional compiled-blob cache directory.")
-    ap.add_argument("--model-name", default="cadence-v1.0-minilm-l12", help="Advertised model ID.")
+    ap.add_argument("--cache-dir", type=Path, default=None, help="Optional OpenVINO compiled-blob cache directory.")
+    ap.add_argument("--model-name", default="cadence-v2.0-minilm-l12", help="Advertised model ID.")
     args = ap.parse_args()
 
     engine = CadenceRerankEngine(
@@ -363,6 +419,7 @@ def main() -> int:
         xclbin_path=args.xclbin,
         vaip_config=args.vaip_config,
         cache_dir=args.cache_dir,
+        npu_per_doc_buckets=args.npu_per_doc_buckets,
     )
     server = ThreadingHTTPServer((args.host, args.port), make_handler(engine, args.model_name))
     print(

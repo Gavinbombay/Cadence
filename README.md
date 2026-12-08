@@ -12,9 +12,26 @@
 
 **Cadence is a 33M-parameter cross-encoder reranker (`63 MB` FP16) and loopback `/v1/rerank` HTTP server that offloads Stage-2 memory retrieval onto NPUs and integrated accelerators with `0 MiB` discrete GPU VRAM, `+6.5 W` NPU load delta (`6.1x` lower than 568M iGPU), and `+4.93 pp` higher 2-benchmark retrieval accuracy (`60.88%` vs `55.95%`).**
 
-Built as the Stage-2 reranker companion to [Thaladex](https://github.com/Gavinbombay/Thaladex) and local OpenAI-compatible runtimes such as AMD Lemonade Server, with pre-exported PyTorch FP16, ONNX FP32, and static OpenVINO FP16 weights published on [Hugging Face (`Gavinbombay/cadence-reranker-v1`)](https://huggingface.co/Gavinbombay/cadence-reranker-v1).
+Built as the Stage-2 reranker companion to [Thaladex](https://github.com/Gavinbombay/Thaladex) and local OpenAI-compatible runtimes such as AMD Lemonade Server, with pre-exported PyTorch, ONNX FP32, and OpenVINO FP16 weights published on Hugging Face ([`Gavinbombay/cadence-reranker-v2`](https://huggingface.co/Gavinbombay/cadence-reranker-v2) for v2.0 512-token 4-bucket NPU, and [`Gavinbombay/cadence-reranker-v1`](https://huggingface.co/Gavinbombay/cadence-reranker-v1) for v1.0).
 
 [3-Command Quickstart](#3-command-quickstart) · [For AI agents](#for-ai-agents) · [Architecture](#architecture) · [Benchmarks](#benchmarks) · [HF Weights](https://huggingface.co/Gavinbombay/cadence-reranker-v1) · [Thaladex](https://github.com/Gavinbombay/Thaladex) · [How it works](HOW-IT-WORKS.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
+
+## What's New in Cadence v2.0
+
+![Cadence v2.0 Tournament and NPU Bucketing](docs/assets/cadence-v2-tournament.png)
+
+- **Full 512-Token Context (`v2i_blend65_v8_v2a`):** Extends context from `384` to `512` tokens so long multi-session and behavioral agent logs are no longer truncated at rerank time.
+- **Intel NPU 4-Bucket Execution (`128,256,384,512`, `0 MB` GPU VRAM):** Cuts LoCoMo compile latency **`4.8x`** (`1207 ms -> 251 ms`), runs **`2.48x` faster than CPU FP16** with **`1.0000` Spearman rank parity**, and warms from OpenVINO cache in **`0.477 s`**.
+- **No NPU? You're Not Left Out:** Run `--backend openvino-gpu`, `--backend openvino-cpu`, `--backend onnx-dml`, or `--backend onnx-cpu` on any iGPU or plain CPU with any local AI service.
+- **Matched `Thaladex v0.4.0` Parity:** On `Qwen3-30B-A3B-Instruct`, 33M Cadence v2.0 on Intel NPU (`56.23%`) lands within **`0.25 pp`** of the 17x larger `568M` `bge-reranker-v2-m3` on iGPU (`56.48%`) while running `182 ms` faster on LongMemEval p50.
+- **Gemma 4 12B Q8_0 Lift (`Thaladex v0.4.0`):** Turning on Cadence v2.0 NPU lifts LongMemEval **`+13.3 pp`** (`41.7% -> 55.0%`), CL-bench-Life 27 to **`71.3%`** (`+3.7 pp`), and Behavioral Logs **`+10.8 pp`** (`48.9% -> 59.7%`).
+
+| NPU Bucket (`B=1`, FP16) | Intel NPU (20 docs) | Per-Doc Latency | CPU FP16 (20 docs) | NPU Speedup | Rank Parity |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `S=128` | `122.4 ms` | `6.12 ms/doc` | `~295 ms` | `2.41x` | `1.0000` Spearman |
+| `S=256` | `274.2 ms` | `13.71 ms/doc` | `~620 ms` | `2.26x` | `1.0000` Spearman |
+| `S=384` | `417.0 ms` | `20.85 ms/doc` | `~1,020 ms` | `2.45x` | `1.0000` Spearman |
+| `S=512` | `592.2 ms` | `29.61 ms/doc` | `1,471.5 ms` | **`2.48x`** | `1.0000` Spearman |
 
 ## 3-Command Quickstart
 
@@ -22,10 +39,10 @@ Run Cadence locally with `uv` / `uvx` (or `pipx run`) and zero discrete GPU VRAM
 
 ```sh
 # 1. Fetch pre-exported weights from Hugging Face (uvx or pipx run)
-uvx --from huggingface_hub hf download Gavinbombay/cadence-reranker-v1 --local-dir ./models/cadence-v1.0
+uvx --from huggingface_hub hf download Gavinbombay/cadence-reranker-v2 --local-dir ./models/cadence-v2.0
 
 # 2. Start the loopback /v1/rerank server (backends: openvino-npu | onnx-dml | onnx-cpu)
-uv run --with-requirements requirements.txt cadence_rerank_server.py   --model-dir ./models/cadence-v1.0 --backend onnx-cpu --port 18648
+uv run --with-requirements requirements.txt cadence_rerank_server.py   --model-dir ./models/cadence-v2.0 --backend openvino-npu --npu-per-doc-buckets 128,256,384,512 --max-length 512 --port 18648
 
 # 3. Call /v1/rerank over loopback
 curl -s http://127.0.0.1:18648/v1/rerank   -H "Content-Type: application/json"   -d '{"query":"preferred coffee roast","documents":["User switched to light roast Ethiopian beans.","Weather is mild today."],"top_n":1}'

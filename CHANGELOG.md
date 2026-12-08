@@ -5,12 +5,16 @@ All notable changes to Cadence are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.0.0] - 2026-12-08
 
 ### Added
-- Offline CI workflow (`.github/workflows/ci.yml`) covering Python bytecode compilation, CLI `--help` verification, JSON artifact validation, and loopback HTTP handler smoke tests.
-- Community templates (`CONTRIBUTING.md`, root `SECURITY.md`, GitHub issue forms, and pull request template).
-- Top-of-fold 3-command quickstart with `uv` / `uvx` one-liners, thin Python client example, and prominent links to Hugging Face weights and [Thaladex](https://github.com/Gavinbombay/Thaladex).
+- **Cadence v2.0 (`cadence-reranker-v2`, 512-token context):** 33.36M MiniLM-L12 cross-encoder (`v2i_blend65_v8_v2a` calibrated blend distilled from `BAAI/bge-reranker-v2-m3`) supporting full `512`-token pairs for long conversational and behavioral memory logs.
+- **Intel NPU 4-Bucket Execution (`--npu-per-doc-buckets 128,256,384,512`):** Compiles `B=1` OpenVINO FP16 NPU buckets from `ov_fp16/` with persistent blob caching (`0.477 s` warm startup), cutting LoCoMo compile latency **`4.8x`** (`1207 ms -> 251 ms`) and running **`2.48x` faster than CPU FP16** with `1.0000` Spearman rank parity.
+- Added `openvino-gpu` and `openvino-cpu` backend options alongside `openvino-npu`, `onnx-dml`, `onnx-cpu`, and `vitisai-xdna2` so rigs without an NPU can run Cadence v2.0 on iGPU or plain CPU.
+- Offline CI workflow (`.github/workflows/ci.yml`), community templates, and Cadence v2.0 tournament chart (`docs/assets/cadence-v2-tournament.png`).
+
+### Changed
+- Raised default `--max-length` from `384` to `512` and default `--model-name` to `cadence-v2.0-minilm-l12` while preserving full backwards compatibility with `cadence-reranker-v1` bundles.
 
 ## [1.0.0] - 2026-12-04
 
